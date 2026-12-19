@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>عداد ثنائي 8 بت على 8086 — 0 إلى 255 بزرين | 8-Bit LED Binary Counter</title>
+<meta name="description" content="محاكاة حقيقية لبرنامج 8086 Assembly: عداد ثنائي 0-255 على 8 لمبات LED بزر زيادة وزر نقصان عبر 8255. نفس أكواد الماكينة التي تُحمّل على EPROM في Proteus.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060a12; --panel:#0d1626; --panel2:#111c30; --line:#1d2b45;
+  --ink:#e8eefb; --dim:#8b9bb8; --amber:#ffb020; --red:#ff3b30; --cyan:#38e1ff; --green:#37d67a;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(1100px 600px at 85% -10%, rgba(255,176,32,.10), transparent 60%),
+    radial-gradient(900px 500px at 5% 0%, rgba(56,225,255,.08), transparent 55%),
+    var(--bg);
+  color:var(--ink); font-family:'Cairo',system-ui,'Segoe UI',sans-serif;
+  -webkit-font-smoothing:antialiased; line-height:1.5;
+}
+.app{max-width:1220px;margin:0 auto;padding:26px 18px 60px}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.22em;color:var(--amber);text-transform:uppercase}
+h1{font-size:clamp(24px,3.4vw,40px);font-weight:900;margin:6px 0 8px;letter-spacing:-.5px}
+.sub{color:var(--dim);font-size:15px;max-width:780px}
+.hdr{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;flex-wrap:wrap;margin-bottom:22px}
+.hdr-r{display:flex;gap:10px;flex-wrap:wrap}
+.chip{font-family:var(--mono);font-size:12px;padding:8px 12px;border:1px solid var(--line);
+  background:linear-gradient(180deg,var(--panel2),var(--panel));border-radius:10px;color:var(--dim);white-space:nowrap}
+.chip b{color:var(--ink)}
+.chip.live{border-color:rgba(55,214,122,.45);color:var(--green);box-shadow:0 0 0 1px rgba(55,214,122,.12) inset}
+
+.stage{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin-bottom:16px}
+@media(max-width:900px){.stage{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px;position:relative;overflow:hidden}
+.card-h{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);
+  font-size:11px;letter-spacing:.18em;color:var(--dim);text-transform:uppercase;margin-bottom:14px}
+.card-h span{color:#54658a;letter-spacing:.06em}
+h3{font-size:13px;font-family:var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:0 0 12px;font-weight:700}
+
+.board{background:linear-gradient(180deg,#0b1425,#070d18);border:1px solid #1b2942;border-radius:18px;padding:18px;position:relative}
+.board::after{content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;
+  background:radial-gradient(600px 200px at 50% 0%,rgba(255,59,48,.07),transparent 70%)}
+.leds{display:flex;justify-content:center;gap:clamp(4px,1.2vw,14px);padding:10px 0 4px}
+.ledcol{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;max-width:78px}
+.led{width:100%;aspect-ratio:1/1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#2a1a1a,#140d10 65%);
+  border:1px solid #2a1f28;box-shadow:inset 0 3px 8px rgba(0,0,0,.7);transition:background .05s linear,box-shadow .05s linear}
+.led.on{background:radial-gradient(circle at 35% 30%,#ffd3cd,#ff3b30 45%,#a5100a 100%);
+  border-color:#ff6b5e;box-shadow:0 0 22px rgba(255,59,48,.75),0 0 44px rgba(255,59,48,.35),inset 0 -2px 6px rgba(0,0,0,.35)}
+.ledname{font-family:var(--mono);font-size:10px;color:#5d6f92}
+.ledw{font-family:var(--mono);font-size:9px;color:#3f4f6d}
+.readout{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.readout>div{background:#070d18;border:1px solid #16233a;border-radius:10px;padding:10px 12px;text-align:center}
+.readout span{display:block;font-size:10px;color:#5d6f92;font-family:var(--mono);letter-spacing:.16em}
+.readout b{font-family:var(--mono);font-size:22px;color:var(--amber)}
+.readout b.small{font-size:15px;letter-spacing:.14em;color:var(--cyan)}
+.pads{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.pad{user-select:none;-webkit-user-select:none;touch-action:none;cursor:pointer;border-radius:14px;padding:16px 10px;
+  text-align:center;font-weight:900;font-size:17px;border:1px solid #2c4066;
+  background:linear-gradient(180deg,#17253c,#101a2c);color:var(--ink);transition:transform .05s,box-shadow .08s,background .08s}
+.pad small{display:block;font-family:var(--mono);font-size:10px;font-weight:400;color:#6d80a3;letter-spacing:.1em;margin-top:4px}
+.pad:active,.pad.down{transform:translateY(2px);background:linear-gradient(180deg,#2a3a56,#1b2842);
+  box-shadow:0 0 0 2px rgba(255,176,32,.35),0 0 24px rgba(255,176,32,.18)}
+.pad.up:active,.pad.up.down{box-shadow:0 0 0 2px rgba(55,214,122,.45),0 0 24px rgba(55,214,122,.2)}
+
+.side{display:flex;flex-direction:column;gap:16px}
+.controls{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+button{font-family:'Cairo',sans-serif;font-size:14px;font-weight:700;padding:12px 10px;border-radius:11px;
+  border:1px solid var(--line);background:linear-gradient(180deg,#16233a,#101a2c);color:var(--ink);cursor:pointer;
+  transition:transform .06s ease,border-color .15s ease,background .15s ease}
+button:hover{border-color:#2c4066}
+button:active{transform:translateY(1px)}
+button.primary{background:linear-gradient(180deg,#ffc247,#ff9b00);color:#1a1200;border-color:#ffcf6b}
+button.ghost{background:transparent}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric{background:#0a1220;border:1px solid #16233a;border-radius:12px;padding:10px 12px}
+.metric span{display:block;font-size:10px;color:#5d6f92;font-family:var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.metric b{font-family:var(--mono);font-size:17px;color:var(--cyan)}
+.speed{display:flex;align-items:center;gap:10px;margin-top:14px}
+.speed input{flex:1;accent-color:var(--amber)}
+.speed b{font-family:var(--mono);font-size:13px;color:var(--amber);min-width:44px;text-align:left}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card.code{grid-column:1/-1}
+table.regs{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:13px}
+table.regs td{padding:6px 4px;border-bottom:1px dashed #16233a}
+table.regs td:first-child{color:var(--dim)}
+table.regs td:last-child{text-align:left;color:var(--cyan)}
+#listing{font-family:var(--mono);font-size:12.5px;overflow:auto;max-height:340px;direction:ltr;text-align:left}
+.ln{display:grid;grid-template-columns:58px 96px 1fr;gap:10px;padding:3px 6px;border-radius:6px;white-space:pre}
+.ln .a{color:#54658a}.ln .b{color:#7d8fb3}.ln .t{color:#cfe0ff}.ln .c{color:#5f7f6a;font-size:11.5px}
+.ln.now{background:rgba(255,176,32,.13);box-shadow:inset 3px 0 0 var(--amber)}
+.ln.now .t{color:var(--amber)}
+#log{list-style:none;margin:0;padding:0;font-family:var(--mono);font-size:12px;max-height:230px;overflow:auto}
+#log li{display:grid;grid-template-columns:62px 1fr;gap:8px;padding:5px 4px;border-bottom:1px dashed #16233a;color:var(--dim)}
+#log li b{color:var(--amber)}
+#log li:first-child{color:var(--ink)}
+.diagram svg{width:100%;height:auto;display:block}
+.pulse{animation:flow .55s linear}
+@keyframes flow{from{stroke-dashoffset:34}to{stroke-dashoffset:0}}
+.notes{margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.notes{grid-template-columns:1fr}}
+.notes .card p{margin:0 0 10px;color:#c2cfe6;font-size:14.5px}
+.notes .card b{color:var(--amber)}
+.kv{font-family:var(--mono);font-size:12.5px;color:var(--dim)}
+.kv i{color:var(--cyan);font-style:normal}
+details{margin-top:10px}
+summary{cursor:pointer;color:var(--amber);font-weight:700;font-size:14px}
+pre.asm{direction:ltr;text-align:left;font-family:var(--mono);font-size:12px;color:#cfe0ff;
+  background:#070d18;border:1px solid #16233a;border-radius:10px;padding:12px;overflow:auto;max-height:360px}
+footer{margin-top:26px;color:#4b5a78;font-size:12px;font-family:var(--mono);text-align:center}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="hdr">
+    <div class="hdr-l">
+      <div class="kicker" dir="ltr">INTEL 8086 &middot; 8255 PPI &middot; 8 LEDS &middot; 2 PUSH BUTTONS</div>
+      <h1>عداد ثنائي 8 بت: من 0 إلى 255 بزرين</h1>
+      <div class="sub">المتصفح بينفّذ نفس أكواد الماكينة (machine code) اللي بتتحمّل على شريحة الـ EPROM في Proteus: تعليمات <span dir="ltr">MOV / OUT / IN / TEST / JZ / INC / DEC / LOOP</span> بتشتغل واحدة واحدة على معالج 8086 افتراضي بساعة 4.77MHz. اضغط الزرين وشوف اللمبات بتعد بالثنائي.</div>
+    </div>
+    <div class="hdr-r">
+      <div class="chip">CLOCK <b>4.77 MHz</b></div>
+      <div class="chip" id="stateChip">● متوقف</div>
+    </div>
+  </header>
+
+  <section class="stage">
+    <div class="board">
+      <div class="card-h">8-BIT OUTPUT &nbsp;·&nbsp; 8255 PORT A <span>PA7 = MSB &nbsp;…&nbsp; PA0 = LSB</span></div>
+      <div class="leds" id="leds"></div>
+      <div class="readout">
+        <div><span>BINARY</span><b class="small" id="vBin">0000 0000</b></div>
+        <div><span>DECIMAL</span><b id="vDec">0</b></div>
+        <div><span>HEX</span><b id="vHex">00h</b></div>
+      </div>
+      <div class="pads">
+        <div class="pad up" id="padUp">▲ زيادة <small>PB0 · INCREMENT</small></div>
+        <div class="pad down" id="padDown">▼ نقصان <small>PB1 · DECREMENT</small></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <h3>التحكم في المحاكاة</h3>
+        <div class="controls">
+          <button class="primary" id="btnRun">▶ تشغيل</button>
+          <button id="btnStep">⏭ خطوة</button>
+          <button id="btnPause" class="ghost">⏸ إيقاف</button>
+          <button id="btnReset" class="ghost">⟲ تصفير</button>
+        </div>
+        <div class="speed">
+          <span class="ledname">SPEED</span>
+          <input type="range" id="speed" min="0" max="4" step="0.25" value="1">
+          <b id="speedVal">×1</b>
+        </div>
+      </div>
+      <div class="card">
+        <h3>القياسات الحية</h3>
+        <div class="metrics">
+          <div class="metric"><span>Cycles</span><b id="mCycles">0</b></div>
+          <div class="metric"><span>Instructions</span><b id="mInstr">0</b></div>
+          <div class="metric"><span>Sim time</span><b id="mTime">0.00 s</b></div>
+          <div class="metric"><span>LED updates</span><b id="mCounts">0</b></div>
+        </div>
+      </div>
+      <div class="card diagram">
+        <h3>مسار الإشارة</h3>
+        <svg viewBox="0 0 430 160">
+          <defs><marker id="arw" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 z" fill="#2c4066"/></marker></defs>
+          <rect x="6" y="52" width="86" height="56" rx="10" fill="#101c30" stroke="#2c4066"/>
+          <text x="49" y="76" fill="#e8eefb" font-size="13" text-anchor="middle" font-family="JetBrains Mono,monospace">8086</text>
+          <text x="49" y="93" fill="#5d6f92" font-size="9" text-anchor="middle" font-family="JetBrains Mono,monospace">CPU</text>
+          <rect x="140" y="42" width="110" height="76" rx="10" fill="#101c30" stroke="#2c4066"/>
+          <text x="195" y="66" fill="#e8eefb" font-size="13" text-anchor="middle" font-family="JetBrains Mono,monospace">8255</text>
+          <text x="195" y="84" fill="#ffb020" font-size="10" text-anchor="middle" font-family="JetBrains Mono,monospace">Port A →</text>
+          <text x="195" y="100" fill="#38e1ff" font-size="10" text-anchor="middle" font-family="JetBrains Mono,monospace">Port B ←</text>
+          <rect x="300" y="26" width="118" height="42" rx="9" fill="#101c30" stroke="#2c4066"/>
+          <text x="359" y="52" fill="#e8eefb" font-size="11" text-anchor="middle" font-family="JetBrains Mono,monospace">8 × LED</text>
+          <rect x="300" y="92" width="118" height="42" rx="9" fill="#101c30" stroke="#2c4066"/>
+          <text x="359" y="118" fill="#e8eefb" font-size="11" text-anchor="middle" font-family="JetBrains Mono,monospace">2 × BUTTON</text>
+          <path id="p1" d="M92 70 H140" stroke="#2c4066" stroke-width="2" marker-end="url(#arw)" fill="none"/>
+          <path id="p2" d="M250 58 H300" stroke="#2c4066" stroke-width="2" marker-end="url(#arw)" fill="none"/>
+          <path id="p3" d="M300 112 H250" stroke="#2c4066" stroke-width="2" marker-end="url(#arw)" fill="none"/>
+          <text x="6" y="146" fill="#5d6f92" font-size="9" font-family="JetBrains Mono,monospace">OUT 60h,AL → LEDs &nbsp;|&nbsp; IN AL,62h ← buttons (active low)</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card"><h3>سجلات المعالج</h3><table class="regs" id="regs"></table></div>
+    <div class="card"><h3>8255 PPI</h3><table class="regs" id="ppi"></table></div>
+    <div class="card code"><h3>الكود التنفيذي — السطر الحالي مضاء</h3><div id="listing"></div></div>
+    <div class="card"><h3>سجل الأحداث</h3><ul id="log"></ul></div>
+    <div class="card">
+      <h3>دورة العمل داخل البرنامج</h3>
+      <p class="kv"><b>1</b> <i>MOV AL,BL</i> — ننقل قيمة العداد إلى AL</p>
+      <p class="kv"><b>2</b> <i>OUT 60h,AL</i> — القيمة تطلع على Port A = اللمبات</p>
+      <p class="kv"><b>3</b> <i>IN AL,62h</i> — نقرأ الزرين من Port B</p>
+      <p class="kv"><b>4</b> <i>TEST / JZ</i> — لو زر مضغوط نروح لروتين الزيادة أو النقصان</p>
+      <p class="kv"><b>5</b> <i>DEBOUNCE</i> — تأخير ≈ 15 مللي ثانية ثم قراءة تانية</p>
+      <p class="kv"><b>6</b> <i>INC / DEC</i> — نعدّل العداد ثم نحدّث اللمبات فورا</p>
+      <p class="kv"><b>7</b> <i>WAIT_REL</i> — نستنى لما الزر يتفلت (عدّ واحد لكل ضغطة)</p>
+    </div>
+  </section>
+
+  <section class="notes">
+    <div class="card">
+      <h3>الدائرة في Proteus — باختصار</h3>
+      <p>8086 في <b>Minimum Mode</b> + <b>8284A</b> للساعة (كريستالة 14.318MHz ← 4.77MHz) والـ Reset، و<b>74LS373</b> لقفل العناوين من AD0-AD15 بالـ ALE.</p>
+      <p><b>8255</b> عند <b>0060h-0067h</b> بفك شفرة <b>74LS138</b>: Port A (60h) ← 8 لمبات LED مع مقاومات 330Ω، وPort B (62h) ← الزرين مع مقاومات pull-up 10K والزر بيوصّل بالأرضي.</p>
+      <p>البرنامج في شريحتي <b>27C512</b> (بنك زوجي وبنك فردي) عند F0000h، والـ reset vector عند FFFF0h = <b>EA 00 00 00 F0</b> أي JMP F000:0000. الملفات الجاهزة: <b>low.hex</b> و <b>high.hex</b>.</p>
+      <details>
+        <summary>عرض كود الأسمبلي كامل (للنسخ)</summary>
+        <pre class="asm" id="asmText"></pre>
+      </details>
+    </div>
+    <div class="card">
+      <h3>نقاط الكلام في المناقشة</h3>
+      <p><b>ليه 8255؟</b> لأن 8086 ناقل بياناته 16 بت، والـ PPI بيقسمه لمنافذ 8 بت: Port A مخرجات للمبات وPort B مدخلات للأزرار — بكلمة تحكم واحدة <b>82h</b>.</p>
+      <p><b>ليه الأزرار active-low؟</b> لأن الطرف مرفوع بـ pull-up، فالضغط بيوصّله بالأرضي ويقرأ 0. لو الطرف طاير من غير مقاومة بيقرأ قيم عشوائية.</p>
+      <p><b>ليه DEBOUNCE؟</b> الزر الميكانيكي بيرتعش عند الضغط ويفتح ويقفل عشرات المرات في المللي ثانية، فلو عدّينا على كل قراءة هيحسب عشرات المرات من ضغطة واحدة.</p>
+      <p><b>إزاي بيعدّ مرة واحدة؟</b> بعد التعديل بنستنى في WAIT_REL لحد ما الزر يتفلت (PB0 وPB1 = 1).</p>
+      <p><b>ليه 255+1=0؟</b> لأن العداد 8 بت في BL، والـ INC بيلف تلقائي، وكذلك DEC من 0 بيرجع 255 — من غير أي كود زيادة.</p>
+    </div>
+  </section>
+
+  <footer dir="ltr">8-BIT LED BINARY COUNTER &middot; Intel 8086 &middot; real machine code executed in-browser &middot; build 2026-12-19</footer>
+</div>
+
+<script>
+var PROGRAM = {code:"BA6600B082EEB3008AC3E660E462A8017407A8027416E9EFFFE82300A80175E8FEC38AC3E660E82000E9DCFFE81000A80275D5FECB8AC3E660E80D00E9C9FF51B9FF0FE2FE59E462C3E46224033C0375F8C3", vector:"EA000000F0", vectorOff:0xFFF0};
+var LISTING = [{"off": 0, "bytes": "BA 66 00", "text": "MOV     DX, 0066h", "comment": "DX = عنوان سجل التحكم في 8255"}, {"off": 3, "bytes": "B0 82", "text": "MOV     AL, 82h", "comment": "82h = Mode 0 : Port A مخرجات , Port B مدخلات"}, {"off": 5, "bytes": "EE", "text": "OUT     DX, AL", "comment": "كتابة كلمة التحكم"}, {"off": 6, "bytes": "B3 00", "text": "MOV     BL, 00h", "comment": "BL = قيمة العداد الحالية (8 بت = 0..255)"}, {"off": 8, "bytes": "8A C3", "text": "MOV     AL, BL", "comment": "AL = العداد"}, {"off": 10, "bytes": "E6 60", "text": "OUT     60h, AL", "comment": "يظهر على اللمبات (Port A)"}, {"off": 12, "bytes": "E4 62", "text": "IN      AL, 62h", "comment": "نقرأ حالة الزرين من Port B"}, {"off": 14, "bytes": "A8 01", "text": "TEST    AL, 01h", "comment": "هل زر الزيادة PB0 مضغوط؟ (0 = مضغوط)"}, {"off": 16, "bytes": "74 07", "text": "JZ      INC_KEY", "comment": ""}, {"off": 18, "bytes": "A8 02", "text": "TEST    AL, 02h", "comment": "هل زر النقصان PB1 مضغوط؟"}, {"off": 20, "bytes": "74 16", "text": "JZ      DEC_KEY", "comment": ""}, {"off": 22, "bytes": "E9 EF FF", "text": "JMP     MAIN", "comment": "لا شيء مضغوط: نعيد القراءة باستمرار"}, {"off": 25, "bytes": "E8 23 00", "text": "CALL    DEBOUNCE", "comment": "تأخير + قراءة جديدة (AL = حالة Port B)"}, {"off": 28, "bytes": "A8 01", "text": "TEST    AL, 01h", "comment": ""}, {"off": 30, "bytes": "75 E8", "text": "JNZ     MAIN", "comment": "الزر أُفلت بسرعة = رجة، نتجاهلها"}, {"off": 32, "bytes": "FE C3", "text": "INC     BL", "comment": "زيادة العداد (255 + 1 = 0 تلقائيا)"}, {"off": 34, "bytes": "8A C3", "text": "MOV     AL, BL", "comment": "نحدّث اللمبات فورا (قبل انتظار إفلات الزر)"}, {"off": 36, "bytes": "E6 60", "text": "OUT     60h, AL", "comment": ""}, {"off": 38, "bytes": "E8 20 00", "text": "CALL    WAIT_REL", "comment": "ننتظر إفلات الزر"}, {"off": 41, "bytes": "E9 DC FF", "text": "JMP     MAIN", "comment": ""}, {"off": 44, "bytes": "E8 10 00", "text": "CALL    DEBOUNCE", "comment": ""}, {"off": 47, "bytes": "A8 02", "text": "TEST    AL, 02h", "comment": ""}, {"off": 49, "bytes": "75 D5", "text": "JNZ     MAIN", "comment": ""}, {"off": 51, "bytes": "FE CB", "text": "DEC     BL", "comment": "نقصان العداد (0 - 1 = 255 تلقائيا)"}, {"off": 53, "bytes": "8A C3", "text": "MOV     AL, BL", "comment": "نحدّث اللمبات فورا"}, {"off": 55, "bytes": "E6 60", "text": "OUT     60h, AL", "comment": ""}, {"off": 57, "bytes": "E8 0D 00", "text": "CALL    WAIT_REL", "comment": ""}, {"off": 60, "bytes": "E9 C9 FF", "text": "JMP     MAIN", "comment": ""}, {"off": 63, "bytes": "51", "text": "PUSH    CX", "comment": "نحفظ CX لأن LOOP يستخدمه"}, {"off": 64, "bytes": "B9 FF 0F", "text": "MOV     CX, 0FFFh", "comment": "كبّر الرقم لو الأزرار عندك بترتعش أكثر"}, {"off": 67, "bytes": "E2 FE", "text": "LOOP    DB1", "comment": "CX = CX - 1 حتى الصفر"}, {"off": 69, "bytes": "59", "text": "POP     CX", "comment": ""}, {"off": 70, "bytes": "E4 62", "text": "IN      AL, 62h", "comment": "قراءة جديدة بعد استقرار الزر"}, {"off": 72, "bytes": "C3", "text": "RET", "comment": ""}, {"off": 73, "bytes": "E4 62", "text": "IN      AL, 62h", "comment": ""}, {"off": 75, "bytes": "24 03", "text": "AND     AL, 03h", "comment": "نهتم بالبتين PB1 و PB0 فقط"}, {"off": 77, "bytes": "3C 03", "text": "CMP     AL, 03h", "comment": "هل الاتنين مرفوعين؟"}, {"off": 79, "bytes": "75 F8", "text": "JNE     WAIT_REL", "comment": "لأ: ننتظر"}, {"off": 81, "bytes": "C3", "text": "RET", "comment": ""}];
+var ASM_SRC = "; ============================================================================\n;  8-BIT LED BINARY COUNTER  —  Intel 8086\n;  عداد ثنائي 8 بت (0 → 255) على 8 لمبات LED بزرين للزيادة والنقصان\n;  ---------------------------------------------------------------------------\n;  التوصيلات المستخدمة في البرنامج:\n;    8255 Port A (60h) = مخرجات  →  8 لمبات LED  (PA0 = LSB ... PA7 = MSB)\n;    8255 Port B (62h) = مدخلات  →  زر الزيادة على PB0 وزر النقصان على PB1\n;    8255 Control (66h) = كلمة التحكم 82h  (A out , B in , C out , Mode 0)\n;  ---------------------------------------------------------------------------\n;  الأزرار موصولة بنظام active-low: الطرف متصل بـ +5V من خلال مقاومة 10K\n;  (pull-up) والزر بيوصّله بالأرضي، فالقيمة المقروءة = 0 معناها \"الزر مضغوط\".\n;  ---------------------------------------------------------------------------\n;  فكرة البرنامج:\n;    1) نضبط 8255 ثم نبدأ بالعداد = 0.\n;    2) في كل دورة نرسل قيمة العداد إلى Port A فتظهر على اللمبات بالثنائي.\n;    3) نقرأ Port B: لو PB0 = 0 نزيد العداد، ولو PB1 = 0 ننقصه.\n;    4) قبل تنفيذ أي زيادة/نقصان نعمل تأخير قصير (debounce) ونقرأ تاني\n;       حتى لا ترتعش اللمبات من رجة الزر الواحدة (contact bounce).\n;    5) بعد التنفيذ ننتظر حتى يُفلت المستخدم الزر (WAIT_REL) حتى لا يعد\n;       العداد عشرات المرات من ضغطة واحدة.\n;    6) INC/DEC على 8 بت يلف طبيعي:  255 + 1 = 0   و   0 - 1 = 255.\n; ============================================================================\n\n        .8086\nCODE    SEGMENT\n        ASSUME  CS:CODE\n\n        ORG     0               ; CS=F000 , IP=0000  =>  العنوان الفيزيائي F0000h\n                                ; (على emu8086 غيّر السطر إلى:  ORG 100h)\n\nSTART:\n        MOV     DX, 0066h       ; DX = عنوان سجل التحكم في 8255\n        MOV     AL, 82h         ; 82h = Mode 0 : Port A مخرجات , Port B مدخلات\n        OUT     DX, AL          ; كتابة كلمة التحكم\n\n        MOV     BL, 00h         ; BL = قيمة العداد الحالية (8 بت = 0..255)\n\n; ------------------------------ الحلقة الرئيسية -----------------------------\nMAIN:\n        MOV     AL, BL          ; AL = العداد\n        OUT     60h, AL         ; يظهر على اللمبات (Port A)\n\n        IN      AL, 62h         ; نقرأ حالة الزرين من Port B\n        TEST    AL, 01h         ; هل زر الزيادة PB0 مضغوط؟ (0 = مضغوط)\n        JZ      INC_KEY\n        TEST    AL, 02h         ; هل زر النقصان PB1 مضغوط؟\n        JZ      DEC_KEY\n        JMP     MAIN            ; لا شيء مضغوط: نعيد القراءة باستمرار\n\n; ----------------------------- زر الزيادة ----------------------------------\nINC_KEY:\n        CALL    DEBOUNCE        ; تأخير + قراءة جديدة (AL = حالة Port B)\n        TEST    AL, 01h\n        JNZ     MAIN            ; الزر أُفلت بسرعة = رجة، نتجاهلها\n        INC     BL              ; زيادة العداد (255 + 1 = 0 تلقائيا)\n        MOV     AL, BL          ; نحدّث اللمبات فورا (قبل انتظار إفلات الزر)\n        OUT     60h, AL\n        CALL    WAIT_REL        ; ننتظر إفلات الزر\n        JMP     MAIN\n\n; ----------------------------- زر النقصان ----------------------------------\nDEC_KEY:\n        CALL    DEBOUNCE\n        TEST    AL, 02h\n        JNZ     MAIN\n        DEC     BL              ; نقصان العداد (0 - 1 = 255 تلقائيا)\n        MOV     AL, BL          ; نحدّث اللمبات فورا\n        OUT     60h, AL\n        CALL    WAIT_REL\n        JMP     MAIN\n\n; --------------------- روتين منع الارتعاش (Debounce) -----------------------\n;  تأخير حوالي 15 مللي ثانية (0FFFh دورة × 17 نبضة) ثم قراءة جديدة للزرين.\nDEBOUNCE:\n        PUSH    CX              ; نحفظ CX لأن LOOP يستخدمه\n        MOV     CX, 0FFFh       ; كبّر الرقم لو الأزرار عندك بترتعش أكثر\nDB1:\n        LOOP    DB1             ; CX = CX - 1 حتى الصفر\n        POP     CX\n        IN      AL, 62h         ; قراءة جديدة بعد استقرار الزر\n        RET\n\n; ------------------------ انتظار إفلات الزرين ------------------------------\n;  لا نخرج من الروتين إلا لما الاتنين يرجعوا 1 (غير مضغوطين).\nWAIT_REL:\n        IN      AL, 62h\n        AND     AL, 03h         ; نهتم بالبتين PB1 و PB0 فقط\n        CMP     AL, 03h         ; هل الاتنين مرفوعين؟\n        JNE     WAIT_REL        ; لأ: ننتظر\n        RET\n\nCODE    ENDS\n        END     START\n";
+</script>
+<script>
+/* ============================================================
+   Tiny 8086 interpreter - only the instructions used by counter.asm
+   Runs the real machine code bytes (see build/low.hex + high.hex).
+   ============================================================ */
+(function (root) {
+  'use strict';
+
+  var CYCLES = {
+    mov8i: 4, mov16i: 4, mov88: 2, mov1616: 2, out: 10, in: 14,
+    inc8: 3, inc16: 2, dec8: 3, dec16: 2, daa: 4, nop: 3, hlt: 2,
+    push: 11, pop: 8, call: 19, ret: 16, jmp: 15, jcc: 16, jccNot: 4,
+    loop: 17, loopNot: 5, cmp: 4, int: 51, far: 15
+  };
+
+  function Emu(opts) {
+    opts = opts || {};
+    this.mem = new Uint8Array(0x100000);
+    this.clock = opts.clock || 4770000;   // 4.77 MHz (8284 + 14.318 MHz xtal)
+    this.onOut = opts.onOut || function () {};
+    this.onIn = opts.onIn || function () {};
+    this.reset();
+  }
+
+  Emu.prototype.reset = function () {
+    this.reg = { AX: 0, BX: 0, CX: 0, DX: 0, SI: 0, DI: 0, BP: 0, SP: 0xFFFE,
+                 CS: 0xF000, DS: 0, ES: 0, SS: 0, IP: 0xFFF0 };
+    this.cf = this.zf = this.sf = this.of = this.af = this.pf = false;
+    this.cycles = 0;
+    this.instrs = 0;
+    this.halted = false;
+    this.portA = 0; this.portB = 0; this.portC = 0; this.ctrl = 0;
+    this.portBIn = 0x03;      // حالة الزرين على الخطوط: 1 = غير مضغوط (pull-up)
+    this.lastInsn = null;
+    this.stack = [];
+  };
+
+  Emu.prototype.load = function (hex, base) {
+    base = base || 0xF0000;
+    for (var i = 0; i < hex.length; i += 2) {
+      this.mem[base + (i >> 1)] = parseInt(hex.substr(i, 2), 16);
+    }
+  };
+
+  Emu.prototype.phys = function () { return (this.reg.CS * 16 + this.reg.IP) & 0xFFFFF; };
+  Emu.prototype.fetch8 = function () {
+    var b = this.mem[(this.reg.CS * 16 + this.reg.IP) & 0xFFFFF];
+    this.reg.IP = (this.reg.IP + 1) & 0xFFFF;
+    return b;
+  };
+  Emu.prototype.fetch16 = function () {
+    var lo = this.fetch8(), hi = this.fetch8();
+    return lo | (hi << 8);
+  };
+
+  Emu.prototype.get8 = function (n) {
+    switch (n) {
+      case 0: return this.reg.AX & 0xFF;            // AL
+      case 1: return this.reg.CX & 0xFF;            // CL
+      case 2: return this.reg.DX & 0xFF;            // DL
+      case 3: return this.reg.BX & 0xFF;            // BL
+      case 4: return (this.reg.AX >> 8) & 0xFF;     // AH
+      case 5: return (this.reg.CX >> 8) & 0xFF;     // CH
+      case 6: return (this.reg.DX >> 8) & 0xFF;     // DH
+      case 7: return (this.reg.BX >> 8) & 0xFF;     // BH
+    }
+  };
+  Emu.prototype.set8 = function (n, v) {
+    v &= 0xFF;
+    switch (n) {
+      case 0: this.reg.AX = (this.reg.AX & 0xFF00) | v; break;
+      case 1: this.reg.CX = (this.reg.CX & 0xFF00) | v; break;
+      case 2: this.reg.DX = (this.reg.DX & 0xFF00) | v; break;
+      case 3: this.reg.BX = (this.reg.BX & 0xFF00) | v; break;
+      case 4: this.reg.AX = (this.reg.AX & 0x00FF) | (v << 8); break;
+      case 5: this.reg.CX = (this.reg.CX & 0x00FF) | (v << 8); break;
+      case 6: this.reg.DX = (this.reg.DX & 0x00FF) | (v << 8); break;
+      case 7: this.reg.BX = (this.reg.BX & 0x00FF) | (v << 8); break;
+    }
+  };
+  var R16 = ['AX', 'CX', 'DX', 'BX', 'SP', 'BP', 'SI', 'DI'];
+
+  Emu.prototype.flags = function () {
+    return (this.cf ? 1 : 0) | 0x02 | (this.pf ? 4 : 0) | (this.af ? 0x10 : 0) |
+           (this.zf ? 0x40 : 0) | (this.sf ? 0x80 : 0) | (this.of ? 0x800 : 0) |
+           0xF002;
+  };
+
+  Emu.prototype.parity = function (v) {
+    var n = 0, b = v & 0xFF;
+    while (b) { n += b & 1; b >>= 1; }
+    return (n % 2) === 0;
+  };
+
+  Emu.prototype.out = function (port, val) {
+    port &= 0xFFFF; val &= 0xFF;
+    var reg = port & 0x06;                 // A2,A1 select the 8255 register
+    if ((port & 0xFFF8) === 0x60) {
+      if (reg === 0) this.portA = val;
+      else if (reg === 2) this.portB = val;
+      else if (reg === 4) this.portC = val;
+      else this.ctrl = val;
+    }
+    this.onOut(port, val, reg);
+  };
+  Emu.prototype.in = function (port) {
+    port &= 0xFFFF;
+    var reg = port & 0x06, v = 0;
+    if ((port & 0xFFF8) === 0x60) {
+      v = reg === 0 ? this.portA : reg === 2 ? this.portBIn : reg === 4 ? this.portC : this.ctrl;
+    }
+    this.onIn(port, v);
+    return v;
+  };
+
+  /* Execute one instruction. Returns {ip, off, bytes, cycles} of what ran. */
+  Emu.prototype.step = function () {
+    if (this.halted) return null;
+    var startIP = this.reg.IP, startPhys = this.phys(), cyc = 0, op, modrm, t;
+    op = this.fetch8();
+
+    /* segment / lock prefixes: ignore, keep fetching */
+    while (op === 0x26 || op === 0x2E || op === 0x36 || op === 0x3E || op === 0xF0 || op === 0xF2 || op === 0xF3) {
+      op = this.fetch8();
+    }
+
+    if (op >= 0xB8 && op <= 0xBF) {                       // MOV r16, imm16
+      this.reg[R16[op - 0xB8]] = this.fetch16(); cyc = CYCLES.mov16i;
+    } else if (op >= 0xB0 && op <= 0xB7) {                // MOV r8, imm8
+      this.set8(op - 0xB0, this.fetch8()); cyc = CYCLES.mov8i;
+    } else if (op === 0x8A || op === 0x8B) {              // MOV r, r/m (reg,reg only)
+      modrm = this.fetch8();
+      var r = (modrm >> 3) & 7, rm = modrm & 7;
+      if (op === 0x8A) this.set8(r, this.get8(rm)); else this.reg[R16[r]] = this.reg[R16[rm]];
+      cyc = op === 0x8A ? CYCLES.mov88 : CYCLES.mov1616;
+    } else if (op === 0xE6) {                             // OUT imm8, AL
+      var p1 = this.fetch8(); this.out(p1, this.reg.AX & 0xFF); cyc = CYCLES.out;
+    } else if (op === 0xEE) {                             // OUT DX, AL
+      this.out(this.reg.DX, this.reg.AX & 0xFF); cyc = CYCLES.out;
+    } else if (op === 0xE4) {                             // IN AL, imm8
+      this.set8(0, this.in(this.fetch8())); cyc = CYCLES.in;
+    } else if (op === 0xEC) {                             // IN AL, DX
+      this.set8(0, this.in(this.reg.DX)); cyc = CYCLES.in;
+    } else if (op === 0xFE) {                             // INC/DEC r8
+      modrm = this.fetch8();
+      var sub = (modrm >> 3) & 7, n = modrm & 7;
+      var v = this.get8(n);
+      if (sub === 0) { this.set8(n, v + 1); this.af = ((v & 0x0F) + 1) > 0x0F; this.zf = ((v + 1) & 0xFF) === 0; cyc = CYCLES.inc8; }
+      else if (sub === 1) { this.set8(n, v - 1); this.af = (v & 0x0F) === 0; this.zf = ((v - 1) & 0xFF) === 0; cyc = CYCLES.dec8; }
+      else { throw new Error('FE /' + sub + ' not supported'); }
+    } else if (op >= 0x40 && op <= 0x47) {                // INC r16
+      this.reg[R16[op - 0x40]] = (this.reg[R16[op - 0x40]] + 1) & 0xFFFF; cyc = CYCLES.inc16;
+    } else if (op >= 0x48 && op <= 0x4F) {                // DEC r16
+      this.reg[R16[op - 0x48]] = (this.reg[R16[op - 0x48]] - 1) & 0xFFFF; cyc = CYCLES.dec16;
+    } else if (op === 0x27) {                             // DAA
+      var al = this.reg.AX & 0xFF, oldAL = al, oldCF = this.cf;
+      this.cf = false;
+      if ((al & 0x0F) > 9 || this.af) {
+        this.cf = oldCF || (al > 0xF9);
+        al = (al + 6) & 0xFF;
+        this.af = true;
+      } else { this.af = false; }
+      if (oldAL > 0x99 || oldCF) { al = (al + 0x60) & 0xFF; this.cf = true; }
+      this.set8(0, al);
+      this.zf = al === 0; this.sf = (al & 0x80) !== 0; this.pf = this.parity(al);
+      cyc = CYCLES.daa;
+    } else if (op === 0x3C) {                             // CMP AL, imm8
+      var imm = this.fetch8(), a = this.reg.AX & 0xFF, res = (a - imm) & 0xFF;
+      this.cf = a < imm; this.zf = res === 0; this.sf = (res & 0x80) !== 0;
+      this.af = ((a & 0x0F) - (imm & 0x0F)) < 0; this.pf = this.parity(res);
+      cyc = CYCLES.cmp;
+    } else if (op === 0xA8) {                             // TEST AL, imm8
+      var t8 = this.fetch8(), av = this.reg.AX & 0xFF, rv = av & t8;
+      this.cf = false; this.of = false; this.zf = rv === 0; this.sf = (rv & 0x80) !== 0;
+      this.pf = this.parity(rv); this.af = false; cyc = CYCLES.cmp;
+    } else if (op === 0x24) {                             // AND AL, imm8
+      var a8 = this.fetch8(); this.set8(0, (this.reg.AX & 0xFF) & a8);
+      this.cf = false; this.of = false; this.af = false;
+      this.zf = (this.reg.AX & 0xFF) === 0; this.sf = (this.reg.AX & 0x80) !== 0;
+      this.pf = this.parity(this.reg.AX & 0xFF); cyc = 4;
+    } else if (op === 0x90) { cyc = CYCLES.nop; }
+    else if (op === 0xF4) { this.halted = true; cyc = CYCLES.hlt; }
+    else if (op === 0xF8) { this.cf = false; cyc = 2; }   // CLC
+    else if (op === 0xF9) { this.cf = true; cyc = 2; }    // STC
+    else if (op === 0xFA || op === 0xFB) { cyc = 2; }     // CLI / STI
+    else if (op >= 0x50 && op <= 0x57) {                  // PUSH r16
+      this.reg.SP = (this.reg.SP - 2) & 0xFFFF;
+      this.stack.push(this.reg[R16[op - 0x50]]); cyc = CYCLES.push;
+    } else if (op >= 0x58 && op <= 0x5F) {                // POP r16
+      this.reg[R16[op - 0x58]] = this.stack.length ? this.stack.pop() : 0;
+      this.reg.SP = (this.reg.SP + 2) & 0xFFFF; cyc = CYCLES.pop;
+    } else if (op === 0xE8) {                             // CALL rel16
+      var rel = this.fetch16(); if (rel & 0x8000) rel -= 0x10000;
+      this.reg.SP = (this.reg.SP - 2) & 0xFFFF;
+      this.stack.push(this.reg.IP);
+      this.reg.IP = (this.reg.IP + rel) & 0xFFFF; cyc = CYCLES.call;
+    } else if (op === 0xC3) {                             // RET
+      if (this.stack.length) this.reg.IP = this.stack.pop() & 0xFFFF;
+      this.reg.SP = (this.reg.SP + 2) & 0xFFFF; cyc = CYCLES.ret;
+    } else if (op === 0xE9) {                             // JMP rel16
+      var r16 = this.fetch16(); if (r16 & 0x8000) r16 -= 0x10000;
+      this.reg.IP = (this.reg.IP + r16) & 0xFFFF; cyc = CYCLES.jmp;
+    } else if (op === 0xEB) {                             // JMP rel8
+      var r8 = this.fetch8(); if (r8 & 0x80) r8 -= 0x100;
+      this.reg.IP = (this.reg.IP + r8) & 0xFFFF; cyc = CYCLES.jmp;
+    } else if (op === 0xEA) {                             // JMP far ptr16:16
+      var off = this.fetch16(), seg = this.fetch16();
+      this.reg.IP = off; this.reg.CS = seg; cyc = CYCLES.far;
+    } else if (op === 0xE2) {                             // LOOP rel8
+      var d = this.fetch8(); if (d & 0x80) d -= 0x100;
+      this.reg.CX = (this.reg.CX - 1) & 0xFFFF;
+      if (this.reg.CX !== 0) { this.reg.IP = (this.reg.IP + d) & 0xFFFF; cyc = CYCLES.loop; }
+      else cyc = CYCLES.loopNot;
+    } else if (op === 0x76 || op === 0x75 || op === 0x74 || op === 0x72 || op === 0x73 || op === 0x77 || op === 0x78 || op === 0x79) {
+      var d8 = this.fetch8(); if (d8 & 0x80) d8 -= 0x100;
+      var take = op === 0x76 ? (this.cf || this.zf)
+               : op === 0x75 ? !this.zf
+               : op === 0x74 ? this.zf
+               : op === 0x72 ? this.cf
+               : op === 0x73 ? !this.cf
+               : op === 0x77 ? (!this.cf && !this.zf)
+               : op === 0x78 ? this.sf : !this.sf;
+      if (take) { this.reg.IP = (this.reg.IP + d8) & 0xFFFF; cyc = CYCLES.jcc; }
+      else cyc = CYCLES.jccNot;
+    } else if (op === 0xCD) {                             // INT imm8 (emu8086 INT 20h = exit)
+      this.fetch8(); this.halted = true; cyc = CYCLES.int;
+    } else {
+      throw new Error('unsupported opcode 0x' + op.toString(16) + ' at F' + startIP.toString(16).toUpperCase());
+    }
+
+    this.cycles += cyc;
+    this.instrs++;
+    this.lastInsn = { ip: startIP, phys: startPhys, nextIP: this.reg.IP, cycles: cyc };
+    return this.lastInsn;
+  };
+
+  /* Run for a cycle budget. Returns number of instructions executed. */
+  Emu.prototype.run = function (budget) {
+    var done = 0, c0 = this.cycles;
+    while (this.cycles - c0 < budget && !this.halted) { this.step(); done++; }
+    return done;
+  };
+
+  root.Emulator8086 = Emu;
+  if (typeof module !== 'undefined' && module.exports) module.exports = Emu;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var CLOCK = 4770000;
+  var $ = function (id) { return document.getElementById(id); };
+  var hex = function (v, n) { return v.toString(16).toUpperCase().padStart(n || 2, '0'); };
+
+  /* ---------- 8 LEDs ---------- */
+  var ledsEl = $('leds');
+  ledsEl.dir = 'ltr';
+  var leds = [];
+  for (var i = 7; i >= 0; i--) {
+    var col = document.createElement('div'); col.className = 'ledcol';
+    var led = document.createElement('div'); led.className = 'led';
+    var nm = document.createElement('div'); nm.className = 'ledname'; nm.textContent = 'D' + i;
+    var w = document.createElement('div'); w.className = 'ledw'; w.textContent = Math.pow(2, i);
+    col.appendChild(led); col.appendChild(nm); col.appendChild(w);
+    ledsEl.appendChild(col);
+    leds[i] = led;
+  }
+
+  /* ---------- emulator ---------- */
+  var lastA = -1, updates = 0, events = [], running = true, speed = 1;
+  var emu = new Emulator8086({
+    clock: CLOCK,
+    onOut: function (port, val, reg) {
+      if ((port & 0xFFF8) === 0x60 && reg === 0) {
+        if (val !== lastA) {
+          updates++;
+          log('LED ← ' + val.toString(2).padStart(8, '0') + '  (' + val + ')', 'amber');
+          pulse();
+        }
+        lastA = val;
+      }
+    }
+  });
+  emu.load(PROGRAM.code, 0xF0000);
+  emu.load(PROGRAM.vector, 0xF0000 + PROGRAM.vectorOff);
+
+  function log(text, cls) {
+    events.unshift({ t: emu.cycles / CLOCK, text: text, cls: cls });
+    if (events.length > 30) events.pop();
+  }
+
+  function pulse() {
+    ['p1', 'p2'].forEach(function (id) {
+      var el = $(id);
+      el.setAttribute('stroke', '#ffb020');
+      el.setAttribute('stroke-dasharray', '8 6');
+      el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
+      setTimeout(function () { el.setAttribute('stroke', '#2c4066'); }, 420);
+    });
+  }
+
+  /* ---------- listing ---------- */
+  var listEl = $('listing');
+  LISTING.forEach(function (ins) {
+    var row = document.createElement('div');
+    row.className = 'ln'; row.dataset.off = ins.off;
+    var a = document.createElement('span'); a.className = 'a';
+    a.textContent = 'F' + hex(0xF0000 + ins.off, 4).slice(1);
+    var b = document.createElement('span'); b.className = 'b'; b.textContent = ins.bytes || '';
+    var t = document.createElement('span'); t.className = 't'; t.textContent = ins.text || '';
+    if (ins.comment) {
+      var c = document.createElement('span'); c.className = 'c'; c.textContent = '  ; ' + ins.comment;
+      t.appendChild(c);
+    }
+    row.appendChild(a); row.appendChild(b); row.appendChild(t);
+    listEl.appendChild(row);
+  });
+  $('asmText').textContent = ASM_SRC;
+
+  /* ---------- buttons (active-low lines with a minimum hold) ---------- */
+  var MIN_HOLD = Math.round(CLOCK * 0.06);   // 60 ms simulated, so quick taps register
+  var held = { up: false, down: false };
+  var pending = { up: 0, down: 0 };
+  var pressStart = { up: 0, down: 0 };
+
+  function setLine(bit, low) {
+    if (low) emu.portBIn &= ~bit; else emu.portBIn |= bit;
+  }
+  function press(which) {
+    if (held[which]) return;
+    held[which] = true; pending[which] = 0;
+    pressStart[which] = emu.cycles;
+    setLine(which === 'up' ? 0x01 : 0x02, true);
+    $(which === 'up' ? 'padUp' : 'padDown').classList.add('down');
+    log((which === 'up' ? 'زر الزيادة مضغوط' : 'زر النقصان مضغوط') + '  (PB' + (which === 'up' ? 0 : 1) + ' = 0)', 'cyan');
+    if (!running) { running = true; }
+  }
+  function release(which) {
+    if (!held[which]) return;
+    held[which] = false;
+    $(which === 'up' ? 'padUp' : 'padDown').classList.remove('down');
+    var dt = emu.cycles - pressStart[which];
+    if (dt < MIN_HOLD) pending[which] = pressStart[which] + MIN_HOLD;
+    else setLine(which === 'up' ? 0x01 : 0x02, false);
+    log((which === 'up' ? 'زر الزيادة' : 'زر النقصان') + ' أُفلت', 'dim');
+  }
+  function tickPending() {
+    ['up', 'down'].forEach(function (w) {
+      if (pending[w] && emu.cycles >= pending[w]) {
+        pending[w] = 0;
+        setLine(w === 'up' ? 0x01 : 0x02, false);
+      }
+    });
+  }
+
+  function bindPad(el, which) {
+    el.addEventListener('pointerdown', function (e) { e.preventDefault(); press(which); });
+    el.addEventListener('pointerup', function (e) { e.preventDefault(); release(which); });
+    el.addEventListener('pointercancel', function () { release(which); });
+    el.addEventListener('pointerleave', function () { release(which); });
+  }
+  bindPad($('padUp'), 'up');
+  bindPad($('padDown'), 'down');
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowUp') { e.preventDefault(); press('up'); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); press('down'); }
+  });
+  document.addEventListener('keyup', function (e) {
+    if (e.key === 'ArrowUp') release('up');
+    if (e.key === 'ArrowDown') release('down');
+  });
+
+  /* ---------- render ---------- */
+  function render() {
+    var pa = emu.portA;
+    for (var i = 0; i < 8; i++) {
+      leds[i].classList.toggle('on', ((pa >> i) & 1) === 1);
+    }
+    $('vBin').textContent = pa.toString(2).padStart(8, '0').replace(/(.{4})(.{4})/, '$1 $2');
+    $('vDec').textContent = pa;
+    $('vHex').textContent = hex(pa) + 'h';
+
+    var r = emu.reg;
+    $('regs').innerHTML =
+      '<tr><td>AX</td><td>' + hex(r.AX, 4) + 'h</td></tr>' +
+      '<tr><td>BX</td><td>' + hex(r.BX, 4) + 'h &nbsp;(العداد = ' + (r.BX & 0xFF) + ')</td></tr>' +
+      '<tr><td>CX</td><td>' + hex(r.CX, 4) + 'h</td></tr>' +
+      '<tr><td>DX</td><td>' + hex(r.DX, 4) + 'h</td></tr>' +
+      '<tr><td>CS:IP</td><td>' + hex(r.CS, 4) + ':' + hex(r.IP, 4) + '</td></tr>' +
+      '<tr><td>FLAGS</td><td>ZF=' + (emu.zf ? 1 : 0) + ' CF=' + (emu.cf ? 1 : 0) + '</td></tr>';
+
+    var ctrlOk = emu.ctrl === 0x82;
+    $('ppi').innerHTML =
+      '<tr><td>Control</td><td>' + hex(emu.ctrl) + 'h ' + (ctrlOk ? '(Mode 0 · A out · B in)' : '') + '</td></tr>' +
+      '<tr><td>Port A → LEDs</td><td>' + hex(emu.portA) + 'h = ' + emu.portA.toString(2).padStart(8, '0') + '</td></tr>' +
+      '<tr><td>Port B ← buttons</td><td>' + hex(emu.portBIn) + 'h = ' + emu.portBIn.toString(2).padStart(8, '0') + '</td></tr>' +
+      '<tr><td>PB0 (زيادة)</td><td>' + ((emu.portBIn & 1) ? '1 — غير مضغوط' : '0 — مضغوط') + '</td></tr>' +
+      '<tr><td>PB1 (نقصان)</td><td>' + ((emu.portBIn & 2) ? '1 — غير مضغوط' : '0 — مضغوط') + '</td></tr>';
+
+    $('mCycles').textContent = emu.cycles.toLocaleString('en-US');
+    $('mInstr').textContent = emu.instrs.toLocaleString('en-US');
+    $('mTime').textContent = (emu.cycles / CLOCK).toFixed(2) + ' s';
+    $('mCounts').textContent = updates.toLocaleString('en-US');
+
+    var rows = listEl.children, cur = -1;
+    for (var k = 0; k < rows.length; k++) {
+      if (parseInt(rows[k].dataset.off, 10) === emu.reg.IP) { cur = k; break; }
+    }
+    for (var j = 0; j < rows.length; j++) rows[j].classList.toggle('now', j === cur);
+
+    var lh = '';
+    events.slice(0, 10).forEach(function (e) {
+      lh += '<li><span>' + e.t.toFixed(2) + 's</span><span>' + e.text + '</span></li>';
+    });
+    $('log').innerHTML = lh;
+
+    var st = $('stateChip');
+    st.textContent = running ? '● يعمل' : '● متوقف';
+    st.className = 'chip' + (running ? ' live' : '');
+  }
+
+  /* ---------- loop ---------- */
+  var last = 0;
+  function frame(ts) {
+    if (running) {
+      if (!last) last = ts;
+      var dt = Math.min(50, ts - last) / 1000; last = ts;
+      emu.run(CLOCK * dt * speed);
+      tickPending();
+    } else { last = 0; }
+    render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  $('btnRun').onclick = function () { running = true; };
+  $('btnPause').onclick = function () { running = false; };
+  $('btnStep').onclick = function () { running = false; emu.step(); render(); };
+  $('btnReset').onclick = function () {
+    running = false; updates = 0; events = []; lastA = -1;
+    emu.reset();
+    emu.load(PROGRAM.code, 0xF0000);
+    emu.load(PROGRAM.vector, 0xF0000 + PROGRAM.vectorOff);
+    render();
+  };
+  $('speed').oninput = function () {
+    var v = parseFloat(this.value);
+    speed = v === 0 ? 0.25 : v;
+    $('speedVal').textContent = '×' + (speed % 1 === 0 ? speed : speed.toFixed(2));
+  };
+  render();
+})();
+
+</script>
+</body>
+</html>
